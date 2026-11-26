@@ -361,12 +361,39 @@ local function html_block(content)
   return pandoc.RawBlock("html", '<p style="text-align:center">' .. img_tag(content, true, path) .. "</p>")
 end
 
+-- This filter runs after Quarto's crossref pass (at: post-quarto in _extension.yml), so that
+-- labelled equations ($$...$$ {#eq-...}) are numbered and @eq-... references resolve. On typst
+-- output Quarto wraps such an equation in #math.equation(...) itself and leaves the Math node
+-- inside, so nothing changes here. On html output Quarto appends "\tag{n}" to the equation's
+-- text (meant for MathJax/KaTeX); Typst has no \tag, so it is split off here and the number
+-- printed next to the compiled image instead.
+local function split_tag(text)
+  local body, tag = text:match("^(.-)%s*\\tag%{(.-)%}%s*$")
+  if body then
+    return body, tag
+  end
+  return text, nil
+end
+
+local function html_numbered(content, tag)
+  local path = compile_to_svg(content, true)
+  local formula = path and img_tag(content, true, path) or ("<code>" .. WARNING .. "</code>")
+  return pandoc.RawInline("html",
+    '<span class="typst-equations-numbered" style="display:flex;align-items:center;width:100%">'
+      .. '<span style="flex:1;text-align:center">' .. formula .. "</span>"
+      .. '<span class="typst-equations-tag">(' .. tag .. ")</span></span>")
+end
+
 function Math(el)
   local display = el.mathtype == "DisplayMath"
   if quarto.doc.is_format("typst") then
     local pad = display and " " or ""
     return pandoc.RawInline("typst", "$" .. pad .. el.text .. pad .. "$")
   elseif quarto.doc.is_format("html") then
+    local body, tag = split_tag(el.text)
+    if display and tag then
+      return html_numbered(body, tag)
+    end
     return html_inline(el.text, display)
   else
     quarto.log.warning("typst-equations.lua: this output format has no Typst math support, showing placeholder")

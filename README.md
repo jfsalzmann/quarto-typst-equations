@@ -79,6 +79,17 @@ LaTeX → Typst swaps:
 | `\quad` | `quad` |
 | `f^{\text{Bin}}` | `f^upright("Bin")` |
 
+Labelled display equations are numbered and can be cross-referenced the
+usual Quarto way, in both output formats:
+
+```markdown
+As @eq-model shows, ...
+
+$$
+y_i = beta_0 + beta_1 x_i
+$$ {#eq-model}
+```
+
 See `example.qmd` in this repo (render it with `quarto render
 example.qmd` after installing/vendoring the extension) for a worked
 example of both inline and display math in both output formats.
@@ -95,6 +106,10 @@ example of both inline and display math in both output formats.
 - The per-formula SVG cache is a simple file-existence check, not
   integrated with Quarto's own `execute`/`freeze` caching — that only
   covers code-chunk execution, not the Pandoc filter pass this runs in.
+- The filter runs after Quarto's own filters (`at: post-quarto` in
+  `_extension.yml`), so Quarto's crossref pass sees labelled equations
+  first. On `html`, the `\tag{n}` Quarto appends to a labelled equation
+  for MathJax/KaTeX is stripped and the number printed next to the SVG.
 - Independent of any other extension or template — it only defines
   `Math`/`Para` Lua filter functions, nothing format- or
   project-specific.
